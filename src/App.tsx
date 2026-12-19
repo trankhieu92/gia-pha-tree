@@ -26,6 +26,7 @@ import {
 import { AdminBranchEditorTab } from './components/admin/AdminBranchEditorTab';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AdminDirectEditModal } from './components/admin/AdminDirectEditModal';
+import { buildAdminNewMember } from './utils/adminQuickAdd';
 import { anhChoXoa } from './utils/moPhan';
 import { ApprovalQueueModal } from './components/admin/ApprovalQueueModal';
 import {
@@ -1342,6 +1343,13 @@ export function App() {
         }
         onOpenDirectAdminEdit={(member) =>
           setDirectEditState({ open: true, member, isNew: false })
+        }
+        onAdminQuickAdd={(parent, mode) =>
+          setDirectEditState({
+            open: true,
+            member: buildAdminNewMember(parent, mode, store.members, store.generateNextMemberId),
+            isNew: true,
+          })
         }
         onOpenKinshipFromMember={(member) => {
           setKinshipInitialMember(member);
