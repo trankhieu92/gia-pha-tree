@@ -3,24 +3,13 @@ import type { Member } from '../types/genealogy';
 // Quy tắc dữ liệu R5a: người đời 1–3 không ghi "còn sống".
 const defaultStatus = (doi: number): Member['trang_thai'] => (doi <= 3 ? 'da_mat' : 'con_song');
 
-export type QuickAddMode = 'add_child' | 'add_spouse';
-
-/**
- * Admin thêm nhanh: dựng sẵn hồ sơ người mới (con hoặc vợ) với bố/mẹ/chồng,
- * đời và thứ tự đã điền, để form sửa chỉ còn hỏi tên và vài thông tin chính.
- */
-export function buildAdminNewMember(
-  parent: Member,
-  mode: QuickAddMode,
-  allMembers: Member[],
-  generateNextMemberId: (doi: number, vaiTro: Member['vai_tro'], husbandId?: string) => string,
-): Member {
-  const base: Member = {
+function emptyMember(doi: number): Member {
+  return {
     id: '',
     ho_ten: '',
     vai_tro: 'xuat_dinh',
     gioi_tinh: 'Nam',
-    doi: parent.doi,
+    doi,
     id_bo: '',
     id_chong: '',
     thu_tu: 1,
@@ -48,6 +37,33 @@ export function buildAdminNewMember(
     xac_nhan_luc: null,
     version: 1,
   };
+}
+
+/** Thêm Cụ Tổ đời 1 khi gia phả còn trống. */
+export function buildAdminRoot(
+  generateNextMemberId: (doi: number, vaiTro: Member['vai_tro'], husbandId?: string) => string,
+): Member {
+  return {
+    ...emptyMember(1),
+    id: generateNextMemberId(1, 'xuat_dinh'),
+    trang_thai: 'da_mat',
+  };
+}
+
+export type QuickAddMode = 'add_child' | 'add_spouse';
+
+/**
+ * Admin thêm nhanh: dựng sẵn hồ sơ người mới (con hoặc vợ) với bố/mẹ/chồng,
+ * đời và thứ tự đã điền, để form sửa chỉ còn hỏi tên và vài thông tin chính.
+ */
+export function buildAdminNewMember(
+  parent: Member,
+  mode: QuickAddMode,
+  allMembers: Member[],
+  generateNextMemberId: (doi: number, vaiTro: Member['vai_tro'], husbandId?: string) => string,
+  childRole: 'xuat_dinh' | 'con_gai' = 'xuat_dinh',
+): Member {
+  const base = emptyMember(parent.doi);
 
   if (mode === 'add_spouse') {
     const wives = allMembers.filter((m) => m.vai_tro === 'vo_dau' && m.id_chong === parent.id);
@@ -74,8 +90,8 @@ export function buildAdminNewMember(
   return {
     ...base,
     id: generateNextMemberId(newDoi, 'xuat_dinh'),
-    vai_tro: 'xuat_dinh',
-    gioi_tinh: 'Nam',
+    vai_tro: childRole,
+    gioi_tinh: childRole === 'con_gai' ? 'Nu' : 'Nam',
     doi: newDoi,
     id_bo: parent.id,
     // Chỉ một vợ thì tự gán mẹ; nhiều vợ thì để Admin chọn trong form.
