@@ -53,6 +53,8 @@ interface Props {
   onFocusSubtree: (id: string) => void;
   onOpenProposalModal: (member: Member, mode?: 'edit' | 'add_child' | 'add_spouse') => void;
   onOpenDirectAdminEdit: (member: Member) => void;
+  /** Admin thêm nhanh con / vợ: mở thẳng form sửa với thông tin điền sẵn. */
+  onAdminQuickAdd?: (member: Member, mode: 'add_child' | 'add_spouse') => void;
   onOpenKinshipFromMember: (member: Member) => void;
   /** Nhật ký sửa: đọc lịch sử của người này + Admin khôi phục giá trị cũ. */
   fetchMemberChanges?: (memberId: string) => Promise<MemberChangesResult>;
@@ -101,6 +103,7 @@ export function MemberDetailDrawer({
   onFocusSubtree,
   onOpenProposalModal,
   onOpenDirectAdminEdit,
+  onAdminQuickAdd,
   onOpenKinshipFromMember,
   fetchMemberChanges,
   onRestoreChange,
@@ -359,6 +362,41 @@ export function MemberDetailDrawer({
 
         <div data-vung="giua" className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div className="p-5 space-y-5 text-sm">
+          {role === 'admin' && (
+            <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => onOpenDirectAdminEdit(member)}
+                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-red-800 hover:bg-red-900 text-white text-base font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Pencil className="w-5 h-5" /> Sửa thông tin người này
+              </button>
+              <div className="grid grid-cols-2 gap-2">
+                {member.vai_tro !== 'vo_dau' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAdminQuickAdd ? onAdminQuickAdd(member, 'add_child') : onOpenProposalModal(member, 'add_child')
+                    }
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-white border-2 border-red-800 text-red-900 hover:bg-red-50 text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" /> Thêm con
+                  </button>
+                )}
+                {member.vai_tro === 'xuat_dinh' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAdminQuickAdd ? onAdminQuickAdd(member, 'add_spouse') : onOpenProposalModal(member, 'add_spouse')
+                    }
+                    className="min-h-[44px] px-3 py-2 rounded-xl bg-white border-2 border-red-800 text-red-900 hover:bg-red-50 text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <HeartHandshake className="w-4 h-4" /> Thêm vợ
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {memberPendingList.length > 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
               <div className="flex items-center gap-1.5 font-bold text-amber-900">
@@ -910,6 +948,7 @@ export function MemberDetailDrawer({
           {/* Đang gõ tên xác nhận: ẩn hàng nút cho gọn, chừa chỗ cho bàn phím. */}
           {!askName && (
           <div className="flex flex-wrap gap-1.5">
+            {role !== 'admin' && (
             <button
               type="button"
               className="px-2.5 py-1.5 rounded-xl bg-red-800 hover:bg-red-900 text-white text-sm font-bold flex items-center gap-1 cursor-pointer"
@@ -917,7 +956,8 @@ export function MemberDetailDrawer({
             >
               <Pencil className="w-3.5 h-3.5" /> Đề xuất sửa
             </button>
-            {member.vai_tro !== 'vo_dau' && (
+            )}
+            {role !== 'admin' && member.vai_tro !== 'vo_dau' && (
               <button
                 type="button"
                 className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-sm font-bold flex items-center gap-1 cursor-pointer"
@@ -926,7 +966,7 @@ export function MemberDetailDrawer({
                 <UserPlus className="w-3.5 h-3.5" /> Thêm con
               </button>
             )}
-            {member.vai_tro === 'xuat_dinh' && (
+            {role !== 'admin' && member.vai_tro === 'xuat_dinh' && (
               <button
                 type="button"
                 className="px-2.5 py-1.5 rounded-xl bg-white border border-stone-300 hover:bg-stone-50 text-sm font-bold flex items-center gap-1 cursor-pointer"
@@ -958,7 +998,7 @@ export function MemberDetailDrawer({
                 className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold flex items-center gap-1 cursor-pointer"
                 onClick={() => onOpenDirectAdminEdit(member)}
               >
-                <Pencil className="w-3.5 h-3.5" /> Sửa trực tiếp (Admin)
+                <Pencil className="w-3.5 h-3.5" /> Sửa thông tin
               </button>
             )}
           </div>
