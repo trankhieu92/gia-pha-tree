@@ -9,14 +9,24 @@ import { PersonPicker } from '../common/PersonPicker';
 import { buildPersonIndex, readTenBoMarker, removeTenBoMarker, safeMapLink, sameNameInDoi } from '../../utils/lineage';
 
 // Lệnh 013: tầng 1 = phần cần cho cây (luôn hiện); tầng 2 = thông tin thêm.
+// Form gọn cho Admin: ô thường sửa luôn hiện; quan hệ/đời/thứ tự gấp vào "Nâng cao".
 const TIER1_COLUMNS: CsvColumnKey[] = [
-  'ho_ten', 'biet_danh', 'vai_tro', 'gioi_tinh', 'id_bo', 'id_chong', 'id_me', 'doi', 'thu_tu',
-  'trang_thai', 'nam_sinh', 'ngay_mat', 'ngay_gio_am',
+  'ho_ten', 'biet_danh', 'trang_thai', 'nam_sinh', 'ngay_mat', 'ngay_gio_am',
+  'noi_an_tang', 'so_dien_thoai', 'dia_chi', 'ghi_chu',
+];
+const RELATION_COLUMNS: CsvColumnKey[] = [
+  'vai_tro', 'gioi_tinh', 'id_bo', 'id_chong', 'id_me', 'doi', 'thu_tu',
 ];
 const TIER2_COLUMNS: CsvColumnKey[] = CSV_COLUMNS.filter(
   // Lệnh 025: bỏ 5 mục nghề nghiệp/học vị khỏi form (dữ liệu cũ giữ nguyên).
-  (c) => c !== 'id' && !TIER1_COLUMNS.includes(c) && !isHiddenProfileField(c),
+  (c) =>
+    c !== 'id' &&
+    !TIER1_COLUMNS.includes(c) &&
+    !RELATION_COLUMNS.includes(c) &&
+    !isHiddenProfileField(c),
 );
+const DEFAULT_EDITOR = 'Admin';
+const DEFAULT_CONFIRMED = 'Admin sửa trực tiếp';
 import { ChangeContextFields } from './ChangeContextFields';
 import { canSaveWithChangeContext } from '../../utils/changeLog';
 import { newBlockingIssues } from '../../utils/dataRules.mjs';
@@ -98,10 +108,12 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
     : allMembers.map((m) => (m.id === draft.id ? draft : m));
   const gateIssues = newBlockingIssues(allMembers, proposedMembers);
   const gateOk = allBypassed(gateIssues, bypassReasons);
+  const effEditor = editorName.trim() || DEFAULT_EDITOR;
+  const effConfirmed = confirmedBy.trim() || DEFAULT_CONFIRMED;
   const confirmedByWithBypass =
     gateIssues.length > 0
-      ? `${bypassNoteFromReasons(gateIssues, bypassReasons)} ${confirmedBy.trim()}`
-      : confirmedBy.trim();
+      ? `${bypassNoteFromReasons(gateIssues, bypassReasons)} ${effConfirmed}`
+      : effConfirmed;
 
   // Chốt chống nhầm danh tính: ghi thông tin vợ vào nhầm ô chồng (hoặc ngược lại).
   const identityWarnings =
@@ -120,14 +132,14 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.id.trim() || !draft.ho_ten.trim()) return;
-    if (!canSaveWithChangeContext(editorName, confirmedBy) || !gateOk || !identityOk || namLoi) return;
+    if (!canSaveWithChangeContext(effEditor, effConfirmed) || !gateOk || !identityOk || namLoi) return;
     setSaving(true);
     try {
       const normalizedDraft = applyHoTenUpper(draft);
       await onSave(
         normalizedDraft,
         isNew ? `Thêm mới ${normalizedDraft.ho_ten}` : `Sửa trực tiếp ${normalizedDraft.ho_ten}`,
-        { confirmedBy: confirmedByWithBypass, changedBy: editorName.trim() },
+        { confirmedBy: confirmedByWithBypass, changedBy: effEditor },
       );
       onClose();
       onSaved?.(normalizedDraft);
@@ -172,11 +184,11 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                             : prev
                         );
                       }}
-                      className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
+                      className="w-full px-3 py-2 text-[15px] border border-stone-300 rounded-lg bg-white font-semibold"
                     >
-                      <option value="xuat_dinh">xuat_dinh (Đỏ - Đàn ông suất đinh)</option>
-                      <option value="vo_dau">vo_dau (Đen - Vợ / Con dâu)</option>
-                      <option value="con_gai">con_gai (Xanh - Con gái)</option>
+                      <option value="xuat_dinh">Con trai trong họ (ô đỏ)</option>
+                      <option value="vo_dau">Vợ / con dâu (ô đen)</option>
+                      <option value="con_gai">Con gái trong họ (ô xanh)</option>
                     </select>
                   </div>
                 );
@@ -195,10 +207,10 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                           prev ? { ...prev, gioi_tinh: e.target.value as Member['gioi_tinh'] } : prev
                         )
                       }
-                      className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
+                      className="w-full px-3 py-2 text-[15px] border border-stone-300 rounded-lg bg-white font-semibold"
                     >
                       <option value="Nam">Nam</option>
-                      <option value="Nu">Nữ (Nu)</option>
+                      <option value="Nu">Nữ</option>
                     </select>
                   </div>
                 );
@@ -223,10 +235,10 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                             : prev
                         )
                       }
-                      className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white font-semibold"
+                      className="w-full px-3 py-2 text-[15px] border border-stone-300 rounded-lg bg-white font-semibold"
                     >
-                      <option value="con_song">con_song (Còn sống)</option>
-                      <option value="da_mat">da_mat (Đã mất)</option>
+                      <option value="con_song">Còn sống</option>
+                      <option value="da_mat">Đã mất</option>
                     </select>
                   </div>
                 );
@@ -242,7 +254,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       onChange={(e) =>
                         setDraft((prev) => (prev ? { ...prev, id_me: e.target.value } : prev))
                       }
-                      className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white disabled:bg-stone-100 disabled:text-stone-400"
+                      className="w-full px-3 py-2 text-[15px] border border-stone-300 rounded-lg bg-white disabled:bg-stone-100 disabled:text-stone-400"
                     >
                       <option value="">-- Chưa rõ / chưa gán mẹ --</option>
                       {currentMother && (
@@ -303,7 +315,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                 };
                 const disabledPick = col === 'id_bo' ? draft.vai_tro === 'vo_dau' : draft.vai_tro !== 'vo_dau';
                 return (
-                  <div key={col} className="sm:col-span-3">
+                  <div key={col} className="sm:col-span-full">
                     <label className="block font-bold text-stone-700 mb-1">
                       {col === 'id_bo' ? 'Bố (con ông nào?)' : 'Chồng (vợ của ông nào?)'}
                     </label>
@@ -328,7 +340,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               if (col === 'link_ban_do') {
                 const bad = draft.link_ban_do.trim() !== '' && !safeMapLink(draft.link_ban_do);
                 return (
-                  <div key={col} className="sm:col-span-3">
+                  <div key={col} className="sm:col-span-full">
                     <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                     <input
                       type="url"
@@ -336,7 +348,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       value={draft.link_ban_do}
                       placeholder="https://maps.app.goo.gl/... (dán link chia sẻ vị trí mộ)"
                       onChange={(e) => setDraft((prev) => (prev ? { ...prev, link_ban_do: e.target.value } : prev))}
-                      className={`w-full px-2.5 py-1.5 border rounded-lg bg-white ${bad ? 'border-rose-500' : 'border-stone-300'}`}
+                      className={`w-full px-3 py-2 text-[15px] border rounded-lg bg-white ${bad ? 'border-rose-500' : 'border-stone-300'}`}
                     />
                     {bad ? <p className="mt-1 text-rose-700">Chỉ nhận link bắt đầu bằng https:// — link khác sẽ không được lưu.</p> : null}
                   </div>
@@ -351,7 +363,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                       value={Number(draft[col]) || 1}
                       ariaLabel={label}
                       onCommit={(next) => setDraft((prev) => (prev ? { ...prev, [col]: next } : prev))}
-                      className="w-full px-2.5 py-1.5 border border-stone-300 rounded-lg bg-white"
+                      className="w-full px-3 py-2 text-[15px] border border-stone-300 rounded-lg bg-white"
                     />
                   </div>
                 );
@@ -359,7 +371,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
 
               if (col === 'chua_xac_minh' || col === 'hien_thi_in') {
                 return (
-                  <div key={col} className="sm:col-span-3">
+                  <div key={col} className="sm:col-span-full">
                     <label className="flex items-center gap-2 font-bold text-stone-700 cursor-pointer">
                       <input
                         type="checkbox"
@@ -381,7 +393,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               }
 
               return (
-                <div key={col} className={spanFull ? 'sm:col-span-3' : ''}>
+                <div key={col} className={spanFull ? 'sm:col-span-full' : ''}>
                   <label className="block font-bold text-stone-700 mb-1">{label}{fieldHelp(col)}</label>
                   <input
                     type="text"
@@ -400,7 +412,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                           : prev
                       )
                     }
-                    className="w-full px-2.5 py-1.5 border rounded-lg bg-white border-stone-300"
+                    className="w-full px-3 py-2 text-[15px] border rounded-lg bg-white border-stone-300"
                   />
                 </div>
               );
@@ -415,10 +427,10 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
         <div className="px-5 py-3.5 bg-gradient-to-r from-stone-900 to-red-900 text-white flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold">
-              {isNew ? '➕ Thêm Thành Viên Mới (Admin)' : `🛠️ Admin Sửa Trực Tiếp: ${draft.ho_ten}`}
+              {isNew ? '➕ Thêm người mới' : `✏️ Sửa thông tin: ${draft.ho_ten}`}
             </h2>
             <p className="text-xs text-amber-200/90">
-              Chỉnh sửa đầy đủ thông tin • Có nút Hoàn tác
+              Sửa xong bấm "Lưu thay đổi" — lưu ngay, có thể hoàn tác
             </p>
           </div>
           <button
@@ -450,20 +462,24 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               </div>
             </div>
           )}
-          <ChangeContextFields
-            editorName={editorName}
-            onEditorNameChange={onEditorNameChange}
-            confirmedBy={confirmedBy}
-            onConfirmedByChange={setConfirmedBy}
-          />
           <DataRuleGate
             issues={gateIssues}
             reasons={bypassReasons}
             onReasonsChange={setBypassReasons}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             {TIER1_COLUMNS.map((col) => renderField(col))}
           </div>
+          <details open={isNew} className="rounded-xl border border-stone-200 bg-white/60 p-3">
+            <summary className="font-bold text-stone-800 cursor-pointer text-[13px]">
+              {isNew
+                ? 'Vị trí trong gia phả (đã điền sẵn — chỉ sửa nếu cần)'
+                : 'Nâng cao: bố, mẹ, chồng, đời, thứ tự, vai trò (ít khi cần sửa)'}
+            </summary>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+              {RELATION_COLUMNS.map((col) => renderField(col))}
+            </div>
+          </details>
           {sameName.length > 0 ? (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900">
               <b>Đời {draft.doi} đã có {sameName.length} người cùng tên.</b> Kiểm tra có phải nhập trùng không:
@@ -480,10 +496,24 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
           ) : null}
           <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
             <summary className="font-bold text-stone-800 cursor-pointer text-[13px]">
-              Thông tin thêm (nghề nghiệp, học vị, liên hệ, nơi an táng, ghi chú…)
+              Thông tin khác (nhà chồng, bản đồ mộ, hiển thị trên phả đồ…)
             </summary>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
               {TIER2_COLUMNS.map((col) => renderField(col))}
+            </div>
+          </details>
+          <details className="rounded-xl border border-stone-200 bg-white/60 p-3">
+            <summary className="font-bold text-stone-800 cursor-pointer text-[13px]">
+              Ghi nhật ký (không bắt buộc — để trống sẽ ghi "{DEFAULT_EDITOR}")
+            </summary>
+            <div className="mt-3">
+              <ChangeContextFields
+                editorName={editorName}
+                onEditorNameChange={onEditorNameChange}
+                confirmedBy={confirmedBy}
+                onConfirmedByChange={setConfirmedBy}
+                hideLockReason
+              />
             </div>
           </details>
 
@@ -527,16 +557,10 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
                   <span className="text-rose-800 font-bold">Xác nhận xóa thẻ này?</span>
                   <button
                     type="button"
-                    disabled={!canSaveWithChangeContext(editorName, confirmedBy)}
-                    title={
-                      canSaveWithChangeContext(editorName, confirmedBy)
-                        ? undefined
-                        : 'Cần điền "Bạn là ai" và "Người xác nhận / nguồn" để ghi nhật ký xóa'
-                    }
                     onClick={async () => {
                       await onDelete(draft.id, {
-                        confirmedBy: confirmedBy.trim(),
-                        changedBy: editorName.trim(),
+                        confirmedBy: effConfirmed,
+                        changedBy: effEditor,
                       });
                       onClose();
                     }}
@@ -576,14 +600,7 @@ export const AdminDirectEditModal: React.FC<AdminDirectEditModalProps> = ({
               </button>
               <button
                 type="submit"
-                disabled={
-                  saving || !canSaveWithChangeContext(editorName, confirmedBy) || !gateOk || !identityOk || Boolean(namLoi)
-                }
-                title={
-                  canSaveWithChangeContext(editorName, confirmedBy)
-                    ? undefined
-                    : 'Cần điền "Bạn là ai" và "Người xác nhận / nguồn" để ghi nhật ký sửa'
-                }
+                disabled={saving || !draft.ho_ten.trim() || !gateOk || !identityOk || Boolean(namLoi)}
                 className="px-4 py-2 rounded-xl bg-red-800 hover:bg-red-900 disabled:opacity-40 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Save className="w-4 h-4" />
