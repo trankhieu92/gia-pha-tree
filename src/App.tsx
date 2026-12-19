@@ -27,6 +27,7 @@ import { AdminBranchEditorTab } from './components/admin/AdminBranchEditorTab';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { AdminDirectEditModal } from './components/admin/AdminDirectEditModal';
 import { buildAdminNewMember } from './utils/adminQuickAdd';
+import { GenerationSidebar } from './components/admin/GenerationSidebar';
 import { anhChoXoa } from './utils/moPhan';
 import { ApprovalQueueModal } from './components/admin/ApprovalQueueModal';
 import {
@@ -214,6 +215,25 @@ export function App() {
     () => (isAnyFilterActive ? new Set(filteredMembers.map((m) => m.id)) : null),
     [filteredMembers, isAnyFilterActive]
   );
+
+  // Cột trái "Thêm người theo đời" (chỉ Admin). Nhớ trạng thái đóng/mở trên máy này.
+  const [genSidebarOpen, setGenSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('gia-pha-cot-trai');
+      if (saved === '0' || saved === '1') return saved === '1';
+    } catch {
+      // ignore
+    }
+    return typeof window !== 'undefined' && window.innerWidth >= 900;
+  });
+  const toggleGenSidebar = (open: boolean) => {
+    setGenSidebarOpen(open);
+    try {
+      localStorage.setItem('gia-pha-cot-trai', open ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
 
   const jumpAndFocusMember = (member: Member, openDrawer = true) => {
     setActiveTab('ORG_CHART');
@@ -1186,6 +1206,31 @@ export function App() {
       {/* Main workspace: error boundary so a crash in one tab never blanks the whole app */}
       <ErrorBoundary resetKeys={[activeTab]} onReset={() => setActiveTab('ORG_CHART')}>
       {activeTab === 'ORG_CHART' ? (
+        <div className="relative flex-1 min-h-0 flex">
+        {store.role === 'admin' &&
+          (genSidebarOpen ? (
+            <div className="absolute inset-y-0 left-0 z-[35] w-[86vw] max-w-[320px] shadow-2xl md:static md:z-auto md:w-[300px] md:max-w-none md:shadow-none shrink-0">
+              <GenerationSidebar
+                members={store.members}
+                generateNextMemberId={store.generateNextMemberId}
+                onAddPerson={(draft) => setDirectEditState({ open: true, member: draft, isNew: true })}
+                onSelectMember={(m) => {
+                  if (window.innerWidth < 768) toggleGenSidebar(false);
+                  jumpAndFocusMember(m, true);
+                }}
+                onClose={() => toggleGenSidebar(false)}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => toggleGenSidebar(true)}
+              className="absolute left-0 top-3 z-[35] px-2.5 py-2.5 rounded-r-xl bg-red-800 hover:bg-red-900 text-white font-bold text-sm shadow-lg flex items-center gap-1.5 cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" /> Thêm người theo đời
+            </button>
+          ))}
+        <div className="flex-1 min-w-0 flex">
         <OrgChartCanvas
           members={treeMembers}
           selectedMemberId={selectedMemberId}
@@ -1200,6 +1245,8 @@ export function App() {
           hideLegendBar
           onRegisterTreeControls={registerTreeControls}
         />
+        </div>
+        </div>
       ) : (
         <AdminBranchEditorTab
           members={store.members}
